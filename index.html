@@ -37,6 +37,11 @@ h1 svg{position:absolute;left:-2px;bottom:-1px;width:104%;height:13px;overflow:v
 .check svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .open{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;padding:8px 14px 8px 0}
 .t{flex:1;min-width:0;font-size:16px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.imp{flex:none;font:400 31px/1 Marker,cursive;color:#FF6355;-webkit-text-stroke:1.2px #FF6355;text-shadow:0 0 5px #1B0705,0 0 2px #1B0705;margin:-4px 2px -4px 0}
+.done .imp{opacity:.45}
+.line{display:flex;gap:14px;margin-bottom:20px}.body .line input{flex:1;margin:0}
+#imp{width:54px;height:48px;flex:none;border-radius:12px;background:#303A42;font:400 35px/1 Marker,cursive;color:#FF6355;-webkit-text-stroke:1.2px currentColor}
+#imp[aria-pressed=true]{background:#A9D8F7;color:#D3261A;box-shadow:0 0 5px 1px rgba(150,215,255,.9),0 0 16px 4px rgba(90,180,245,.55)}
 .w{font-size:14px;color:#DCE2E6;white-space:nowrap}
 .done{background:#303A42}
 .done .t{text-decoration:line-through;color:#B4BEC5}.done .w{color:#B4BEC5}
@@ -81,7 +86,7 @@ label,.lb{display:block;font-size:14px;color:#B4BEC5;margin:0 0 7px}
 <section class="page" id="form" hidden>
 <header><button class="back" id="back" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><h2 id="ft"></h2></header>
 <div class="body">
-<label for="txt">Was?</label><input id="txt" type="text" maxlength="200" autocomplete="off" enterkeyhint="done">
+<label for="txt">Was?</label><div class="line"><input id="txt" type="text" maxlength="200" autocomplete="off" enterkeyhint="done"><button id="imp" type="button" aria-label="Wichtig" aria-pressed="false">!</button></div>
 <label for="dat">Bis wann?</label><input id="dat" type="date">
 <div class="wheels"><div><div class="lb">Gelb ab</div><div class="wbox y"><div class="wheel" id="wy" tabindex="0" role="spinbutton" aria-label="Gelb, Tage vor Termin" aria-valuemin="0" aria-valuemax="30"></div></div></div>
 <div><div class="lb">Rot ab</div><div class="wbox r"><div class="wheel" id="wr" tabindex="0" role="spinbutton" aria-label="Rot, Tage vor Termin" aria-valuemin="0" aria-valuemax="30"></div></div></div></div>
@@ -110,7 +115,7 @@ function when(x){
  if(!x.done){if(n<0)return'überfällig';if(n===0)return'heute';if(n===1)return'morgen';}
  return Math.abs(n)>300?s:s.slice(0,6);}
 const rank={r:0,y:1,'':2};
-function sorted(a){return S.items.filter(x=>x.area===a).sort((x,y)=>x.done-y.done||rank[state(x)]-rank[state(y)]||x.date.localeCompare(y.date)||x.id-y.id);}
+function sorted(a){return S.items.filter(x=>x.area===a).sort((x,y)=>x.done-y.done||rank[state(x)]-rank[state(y)]||(y.important?1:0)-(x.important?1:0)||x.date.localeCompare(y.date)||x.id-y.id);}
 function purge(){
  const n=Date.now();let c=false;
  S.items.forEach(x=>{if(x.done&&!x.doneAt){x.doneAt=n;c=true;}});
@@ -134,7 +139,7 @@ function draw(){
   const o=document.createElement('button');o.className='open';
   const t=document.createElement('span');t.className='t';t.textContent=x.text;
   const w=document.createElement('span');w.className='w';w.textContent=when(x);
-  o.append(t,w);o.onclick=()=>show(x);r.append(c,o);L.append(r);});
+  o.append(t);if(x.important){const i=document.createElement('span');i.className='imp';i.textContent='!';i.setAttribute('role','img');i.setAttribute('aria-label','wichtig');o.append(i);}o.append(w);o.onclick=()=>show(x);r.append(c,o);L.append(r);});
  L.scrollTop=top;}
 function wheel(el){
  let v=0;const H=44;
@@ -150,10 +155,11 @@ const WY=wheel($('wy')),WR=wheel($('wr'));
 function show(x){
  edit=x||null;$('ft').textContent=x?'To-do ändern':'Neu in '+S.area;
  $('txt').value=x?x.text:'';$('dat').value=x?x.date:today();$('err').textContent='';
- $('del').hidden=!x;$('del').textContent='Löschen';
+ $('imp').setAttribute('aria-pressed',!!(x&&x.important));$('del').hidden=!x;$('del').textContent='Löschen';
  $('home').hidden=true;$('form').hidden=false;
  WY.set(x?x.yellow:7);WR.set(x?x.red:2);}
 function hide(){document.activeElement&&document.activeElement.blur();$('form').hidden=true;$('home').hidden=false;edit=null;draw();}
+$('imp').onclick=()=>$('imp').setAttribute('aria-pressed',$('imp').getAttribute('aria-pressed')!=='true');
 $('back').onclick=hide;$('new').onclick=()=>show();
 $('txt').oninput=$('dat').oninput=()=>{$('err').textContent='';};
 $('txt').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
@@ -162,7 +168,7 @@ $('save').onclick=()=>{
  if(!t){E.textContent='To-do eingeben';return;}
  if(!d){E.textContent='Datum wählen';return;}
  if(r>=y){E.textContent='Gelb muss früher beginnen als Rot';return;}
- const n={text:t,date:d,yellow:y,red:r};
+ const n={text:t,date:d,yellow:y,red:r,important:$('imp').getAttribute('aria-pressed')==='true'?1:0};
  const before=JSON.stringify(S);
  if(edit)Object.assign(edit,n);else S.items.push(Object.assign({id:Date.now(),area:S.area,done:0},n));
  if(store())hide();else{S=JSON.parse(before);if(edit){const id=edit.id;edit=S.items.find(x=>x.id===id);}}};
@@ -189,6 +195,7 @@ function makePdf(a,l){
   const q=d.splitTextToSize(clean(x.text),94),h=Math.max(10,q.length*5.2+4.8);
   if(y+h>277){d.addPage();head();d.setFontSize(12);}
   d.setDrawColor(70);d.setLineWidth(.35);d.roundedRect(21,y+3,4.2,4.2,.8,.8,'S');
+  if(x.important){d.setFont('helvetica','bold');d.setFontSize(15);d.setTextColor(211,38,26);d.text('!',26.6,y+6.9);d.setFont('helvetica','normal');d.setFontSize(12);}
   d.setTextColor(30);d.text(q,30,y+6.5);d.text(full(x.date),130,y+6.5);
   const s=state(x),n=left(x);d.setFillColor.apply(d,s==='r'?[229,72,59]:s==='y'?[237,184,31]:[196,201,204]);d.circle(159.3,y+5.2,1.3,'F');
   d.text(n<0?'überfällig':n===0?'heute':n===1?'morgen':'noch '+n+' Tage',163,y+6.5);
