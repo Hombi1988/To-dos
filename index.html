@@ -111,7 +111,14 @@ function when(x){
  return Math.abs(n)>300?s:s.slice(0,6);}
 const rank={r:0,y:1,'':2};
 function sorted(a){return S.items.filter(x=>x.area===a).sort((x,y)=>x.done-y.done||rank[state(x)]-rank[state(y)]||x.date.localeCompare(y.date)||x.id-y.id);}
+function purge(){
+ const n=Date.now();let c=false;
+ S.items.forEach(x=>{if(x.done&&!x.doneAt){x.doneAt=n;c=true;}});
+ const k=S.items.filter(x=>!x.done||n-x.doneAt<7*864e5);
+ if(k.length!==S.items.length){S.items=k;c=true;}
+ if(c)store();}
 function draw(){
+ purge();
  document.querySelectorAll('.sym').forEach(b=>{
   const a=b.dataset.a,u=S.items.some(x=>x.area===a&&state(x)==='r');
   b.setAttribute('aria-pressed',a===S.area);b.setAttribute('aria-label',a+(u?', dringendes To-do':''));
@@ -123,7 +130,7 @@ function draw(){
   const r=document.createElement('div');r.className='todo '+(x.done?'done':state(x));
   const c=document.createElement('button');c.className='check';c.setAttribute('aria-label',(x.done?'Wieder öffnen: ':'Erledigen: ')+x.text);
   c.innerHTML='<svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5"/>'+(x.done?'<path d="M6.5 11.5l3 3 6-7"/>':'')+'</svg>';
-  c.onclick=()=>{x.done=x.done?0:1;store();draw();};
+  c.onclick=()=>{x.done=x.done?0:1;x.doneAt=x.done?Date.now():0;store();draw();};
   const o=document.createElement('button');o.className='open';
   const t=document.createElement('span');t.className='t';t.textContent=x.text;
   const w=document.createElement('span');w.className='w';w.textContent=when(x);
